@@ -1,0 +1,312 @@
+---
+title: "info_data_dashboard"
+author: "Timothy Tung, Wilfred Leung, Hayden Tieu"
+date: today
+format:
+  dashboard:
+    theme: cosmo
+    embed-resources: true
+    scrolling: true
+execute:
+  echo: true
+---
+
+# Project Introduction
+
+## Row
+
+::: {.card title="Providing Topical Overview"}
+Choosing a college and a major is one of the largest financial decisions most students make. For students attending a public university outside their home state, the cost gap is large. According to the College Board's Trends in College Pricing and Student Aid 2025 (<https://research.collegeboard.org/trends/college-pricing/highlights>), average published tuition and fees at public four-year institutions in 2025-26 were \$11,950 for in-state students and \$31,880 for out-of-state students. Whether a higher price leads to better financial outcomes is now also a federal policy question. The One Big Beautiful Bill Act created an earnings test that judges each degree program by what its graduates earn four years after completing it. Programs whose graduates earn less than a typical high school graduate can lose access to federal student loans (NPR, 2026: <https://www.npr.org/2026/06/30/nx-s1-5835631/turner-camhi-do-no-harm-college-loans>).
+:::
+
+## Row
+
+::: {.card title="Research Questions"}
+This project looks at the cost of public colleges in the western United States and the early-career outcomes of their graduates. We focus on three questions:
+
+**1 Is higher annual out-of-state tuition associated with higher median graduate earnings four years after graduation within the same major?**
+
+**2 How do median annual earnings four years after graduation vary across colleges offering economics?**
+
+**3 How does the ratio of median federal student debt to median annual earnings four years after graduation differ across majors?**
+:::
+
+## Row
+
+::: {.card title="Sources and Significance"}
+To answer these questions, we combine two public datasets. Tuition and fee data come from the Western Interstate Commission for Higher Education's Tuition and Fees in Public Higher Education in the West (<https://www.wiche.edu/policy-research/data-resources/tuition-fees/>). Earnings and debt data come from the U.S. Department of Education's College Scorecard Most Recent Data by Field of Study (<https://collegescorecard.ed.gov/data/>). We matched the two datasets using each college's federal institution ID (UnitID) and kept only bachelor's degree programs.
+
+These questions matter because students and families often assume that a more expensive school leads to higher pay. If that relationship is weak or differs by major, students paying out-of-state rates may be taking on extra cost without a matching return. The debt-to-earnings ratio also shows which majors leave graduates with more debt relative to what they earn, which affects how hard that debt is to repay.
+:::
+
+## Row
+
+::: {.card title="Ethics and Limitations"}
+There are several ethical questions and limitations to consider. College Scorecard earnings and debt only include students who received federal financial aid, so graduates who paid without federal aid are not counted. Small programs are privacy-suppressed ("PS") to protect individual students, so our analysis leans toward larger programs. Debt figures include only federal loans, so total debt is understated. Earnings measured four years after graduation do not capture long-term career outcomes, and they are not adjusted for cost of living across states. Finally, any relationship we find is a correlation. Schools with higher tuition may enroll students with different backgrounds or be located in higher-wage labor markets, and earnings alone do not measure the full value of a degree.
+:::
+
+# Data Context
+
+## Row
+
+::: {.card title="Overview"}
+Our analysis connects two datasets that answer different parts of the same question: what students pay for college and what they get back financially. The WICHE data tells us the price of attending each public college in the West, and the College Scorecard data tells us what graduates of each program earn and owe a few years after finishing. Combined, they let us compare cost against early-career outcomes for the same college and major. This connects to a bigger national debate about whether college is worth its cost, which the federal government now addresses directly by tying loan eligibility to graduate earnings.
+:::
+
+## Row
+
+::: {.card title="Dataset 1: WICHE Tuition and Fees in Public Higher Education in the West"}
+Source: <https://www.wiche.edu/policy-research/data-resources/tuition-fees/> (2025-26 Detailed Data Tables: <https://www.wiche.edu/wp-content/uploads/2025/11/2025-Tuition-and-Fees-WICHE-v5.pdf>)
+
+Created by: The Western Interstate Commission for Higher Education (WICHE), a regional organization of western states and U.S. Pacific territories and freely associated states.
+
+Sample: This dataset records the published tuition and mandatory fees charged by public two-year and four-year colleges in the WICHE region. The region covers 15 western states, including Washington, California, Oregon, Arizona, and Colorado, along with U.S. Pacific territories and freely associated states. Each year, staff at state higher education agencies and system offices submit the data, and in some cases individual institutions do. Resident (in-state) and nonresident (out-of-state) rates are recorded separately, as are undergraduate and graduate rates. The full file contains 36,716 rows covering survey years 1980 through 2025. For our analysis, we used the 2025 survey year (academic year 2025-26) and undergraduate rates only, which left 385 institutions across 21 states, territories, and freely associated states.
+
+How well the sample represents the population: The dataset covers nearly all public colleges in the WICHE region, so it describes published prices in the western U.S. well. Its main shortcoming for our question is that it excludes private colleges and all states outside the West, so the results cannot be generalized to the whole country. It also reports published sticker prices, not the net price students pay after grants and scholarships.
+:::
+
+## Row
+
+::: {.card title="Dataset 2: College Scorecard, Most Recent Data by Field of Study"}
+Source: <https://collegescorecard.ed.gov/data/> (Technical documentation: <https://collegescorecard.ed.gov/files/FieldOfStudyDataDocumentation.pdf>)
+
+Created by: The U.S. Department of Education.
+
+Sample: Each row in this dataset is one program at one institution, defined by the college, the field of study (CIP code), and the credential level, such as a bachelor's degree. Earnings were measured by linking federal student aid records (NSLDS) to IRS tax records. They include wages and self-employment income for graduates who were working and not enrolled in school. Debt is the median federal loan debt of graduates, taken from the National Student Loan Data System. To protect privacy, values for small programs are replaced with "PS" (privacy suppressed). The full file contains 223,587 program records from 6,012 institutions across the United States. After we filtered to bachelor's degree programs (70,944 rows) and matched them to WICHE colleges, our combined dataset has 6,371 program records. We used the release downloaded in November 2026. Earnings and debt are pooled across graduating cohorts from several recent years, as described in the technical documentation.
+
+How well the sample represents the population: Earnings in this dataset come from tax records, which makes them more reliable than self-reported salary surveys. A shortcoming is that it only includes students who received federal aid, so it may not represent graduates from higher-income families who paid without loans. Privacy suppression also removes many small programs, so the remaining sample overrepresents large programs at large universities.
+:::
+
+# Data Setup
+
+## Row
+
+::: {.card title="Loading Libraries"}
+```{r}
+#| message: false
+
+library(dplyr)
+library(ggplot2)
+library(plotly)
+```
+:::
+
+## Row
+
+::: {.card title="Loading Data"}
+We put in-state and out-of-state tuition on one row per college so that each program would match to just one tuition record.
+
+```{r}
+tuition <- read.csv("wiche_tuition.csv")
+clean_tuition <- tuition |>
+  filter(SurveyYear==2025, StudentLevel==1) |>
+  select(SurveyYear,UnitID,InstNm,Stabbr,Total,ResidentStatus)
+
+instate <- clean_tuition |>
+  filter(ResidentStatus==1) |>
+  select(UnitID,InstNm,Stabbr,instatecosts = Total)
+
+outofstate <- clean_tuition |>
+  filter(ResidentStatus==2) |>
+  select(UnitID, outofstatecosts = Total)
+
+clean_tuition <- left_join(instate,outofstate,join_by(UnitID))
+```
+
+We kept only bachelor’s programs so we could compare graduates earning the same type of degree.
+
+```{r}
+post_college <- read.csv("Most-Recent-Cohorts-Field-of-Study.csv")
+clean_post_college <- post_college |>
+  filter(CREDLEV == 3) |>
+  select(UNITID,CIPDESC,EARN_MDN_1YR,EARN_MDN_4YR,DEBT_ALL_STGP_ANY_MDN)
+```
+
+```{r}
+full_data <- left_join(clean_tuition,clean_post_college, join_by(UnitID == UNITID))
+```
+:::
+
+# Tuition and Earnings
+
+## Row
+
+::: {.card title="Research Question"}
+Research Question #1: Is higher annual out-of-state tuition associated with higher median graduate earnings four years after graduation within the same major?
+
+```{r}
+majors <- full_data |>
+  filter(CIPDESC %in% c("Business Administration, Management and Operations.", "Computer Science.","Biology, General.", "Registered Nursing, Nursing Administration, Nursing Research and Clinical Nursing.", "Psychology, General."), EARN_MDN_4YR != "PS") |>
+  mutate(
+    EARN_MDN_4YR = as.numeric(EARN_MDN_4YR),
+    CIPDESC = recode(
+      CIPDESC,
+      "Registered Nursing, Nursing Administration, Nursing Research and Clinical Nursing." = "Nursing",
+      "Business Administration, Management and Operations." = "Business",
+      "Psychology, General." = "Psychology",
+      "Biology, General." = "Biology",
+      "Computer Science." = "Computer Science"
+    )
+  )
+```
+
+```{r}
+majors_graph <- ggplot(data = majors) +
+  geom_point(aes(x = outofstatecosts, y = EARN_MDN_4YR, text = paste("College:", InstNm, "\nMajor:", CIPDESC,  "\nEarnings:", EARN_MDN_4YR))) + 
+  geom_smooth(aes(x = outofstatecosts, y = EARN_MDN_4YR), method = "lm", se = FALSE) +
+  facet_wrap(~CIPDESC, ncol=2) +
+  labs(
+    title = "Out-of-State Tuition vs. Graduate Earnings",
+    subtitle = "Sources: Wiche Tuition and College Scorecard Earnings",
+    x = "Annual out-of-state tuition and fees ($)",
+    y = "Median annual earnings four years after graduation ($)"
+  )
+
+ggplotly(majors_graph, tooltip = "text")
+```
+:::
+
+## Row
+
+::: {.card title="What the Graph Shows"}
+Each point on the scatterplot represents a different college and the trend lines shows us if there is any relationship between the two. We can see that in Computer Science and Psychology, the trend line is trending upward clearly. Even among Computer Science programs, colleges with similar out of state tuition sometimes reported different graduate earnings.
+:::
+
+## Row
+
+::: {.card title="Correlation by Major"}
+```{r}
+majors |>
+  group_by(CIPDESC) |>
+  summarize(
+    correlation = round(
+      cor(outofstatecosts, EARN_MDN_4YR, use = "complete.obs"), 2
+    )
+  )
+```
+
+Correlation ranges from −1 to 1 and measures the direction and strength of a linear relationship. We calculated it separately for each major so we could compare the patterns instead of judging the trend lines by eye. The results show us that Computer Science has the highest correlation between the two at .67 while Nursing has almost 0 correlation at .06.
+:::
+
+# Economics by College
+
+## Row
+
+::: {.card title="Research Question"}
+Research Question #2: **How do median annual earnings four years after graduation vary across colleges offering economics?**
+
+```{r}
+econ <- full_data |>
+  filter(CIPDESC == "Economics.", EARN_MDN_4YR != "PS") |>
+  mutate(EARN_MDN_4YR = as.numeric(EARN_MDN_4YR))
+```
+
+```{r}
+econ_graph <- ggplot(data=econ) +
+  geom_col(aes(x = EARN_MDN_4YR, y = reorder(InstNm, EARN_MDN_4YR) ,text = paste("College:", InstNm,"\nState:", Stabbr,"\nAnnual earnings: $", EARN_MDN_4YR))) +
+  labs(
+    title = "Economics Graduate Earnings by College",
+    subtitle = "College Scorecard programs matched to WICHE colleges",
+    x = "Median annual earnings four years after graduation ($)",
+    y = "College"
+  )
+
+
+ggplotly(econ_graph, tooltip = "text", height = 1500)
+```
+:::
+
+## Row
+
+::: {.card title="What the Graph Shows"}
+Within the 55 economic programs, the median annual earnings four years after graduation varied a lot across colleges, ranging from \$54,000 to \$135,000, with the middle program being around \$72,000. Four years after graduation, median earnings at the highest-earning Economics program were about two and a half times those at the lowest.
+:::
+
+# Debt by Major
+
+## Row
+
+::: {.card title="Research Question"}
+Research Question #3: How does **the ratio of median federal student debt to median annual earnings four years after graduation** differ across majors?
+
+We kept programs with reported federal debt and positive earnings so we could calculate a debt-to-earnings ratio for each program.
+
+```{r}
+debt <- majors |>
+  filter(DEBT_ALL_STGP_ANY_MDN != "PS", EARN_MDN_4YR > 0) |>
+  mutate(
+    DEBT_ALL_STGP_ANY_MDN = as.numeric(DEBT_ALL_STGP_ANY_MDN),
+    debt_to_earnings = DEBT_ALL_STGP_ANY_MDN / EARN_MDN_4YR
+  )
+```
+
+```{r}
+major_debt <- debt |>
+  group_by(CIPDESC) |>
+  summarize(
+    typical_ratio = round(median(debt_to_earnings),2),
+    programs = n()
+  )
+```
+
+```{r}
+debt_graph <- ggplot(data = major_debt) +
+  geom_col(aes(x = CIPDESC, y = typical_ratio, text = paste("Major:", CIPDESC,"\nMedian program ratio:", typical_ratio,"\nPrograms:", programs))) +
+  labs(
+    title = "Federal Student Debt Relative to Graduate Earnings",
+    subtitle = "Source: College Scorecard programs matched to WICHE colleges",
+    x = "Major",
+    y = "Median program debt-to-annual-earnings ratio"
+  )
+
+ggplotly(debt_graph, tooltip = "text")
+```
+:::
+
+## Row
+
+::: {.card title="What the Graph Shows"}
+Psychology had the highest debt-to-earnings ratios at 34% while Computer Science had the lowest at 16%. For Psychology, that means that the typical program had around \$34 in median federal debt for every \$100 dollars in median annual earnings. Even though Nursing showed almost no relationship between tuition and earnings in our first graph, it had the second-lowest debt-to-earnings ratio of the five majors, at 21%.
+:::
+
+# Conclusion + Takeaways
+
+## Row
+
+::: {.card title="Takeaways"}
+Across the five majors we studied, the relationship between out-of-state tuition and earnings four years after graduation depended on the major. Computer Science had the strongest positive relationship, with a correlation of 0.67, while Nursing showed almost no linear relationship, at 0.06. Earnings also varied widely within a single major. Across the 55 economics programs we looked at, median annual earnings ranged from about \$54,000 to \$135,000. Psychology had the highest typical federal debt-to-earnings ratio at 34%, while Computer Science had the lowest at 16%. These findings suggest that students should compare costs, earnings, and debt for the specific programs they’re considering.
+:::
+
+## Row
+
+::: {.card title="Limitations"}
+Our data may overestimate what students pay because we used published tuition and fees, which can be higher than the price students pay after grants and scholarships. We may also underestimate total borrowing because we only measured federal student debt. Some earnings figures were hidden due to privacy, so we can’t tell whether including those programs would raise or lower the earnings estimates.
+:::
+
+## Row
+
+::: {.card title="Next Steps"}
+If we continued this project, we’d compare what students actually paid after grants and scholarships with earnings for the same graduating cohorts. Our analysis uses 2025 tuition and earnings from earlier graduates, so matching the years would give students a clearer picture of how the cost of a program compares with its graduates’ early-career earnings.
+:::
+
+# Group Information
+
+## Row
+
+### Column {width="35%"}
+
+::: {.card title="Group Members"}
+-   Timothy Tung (University of Washington, Economics; tjt24\@uw.edu) : is interested in this project because as a college student, he want to be able to understand how the cost of college compares with earnings from different career fields. He's interested in informatics/data because he wants to do something related with finance or be like a financial analyst and he think that informatics has a lot of crossover with this area and can help him in the future.
+-   Wilfred Leung (UW Foster School, Wilfred1\@uw.edu) is Interested in this project and informatics because in his past experiences, he has worked with large datasets and has always been curious about how the data is structured and converted into information that anyone can easily understand. The topic that the project is related to is also really relevant to both Wilfred and others who attend university and is often one of the hardest and most asked questions for a college student, and he wants to understand if paying more for college actually has correlation with earnings post grad.
+-   Hayden Tieu (Foster School of Business, University of Washington; htieu5\@uw.edu) is interested in this project because, as a finance student, he wants to see whether paying more for college actually leads to higher earnings or less debt. Hayden is pursuing a finance concentration and works as a Finance Administrative Assistant at Ohana Healthcare Partners, which has made him interested in using data to make smarter money decisions.
+:::
+
+### Column {width="65%"}
+
+::: {.card title="Coding Notes"}
+recode(): It made the formatting so much easier and so that it would look neat. I learned this tool by looking it up and figuring out tools to make formatting easier.
+
+reorder(): It made the bar charts easier to read and to see it from high to low. I learned this tool by looking it up on the internet and from watching a youtube video on it.
+
+geom_smooth(method="lm"): Learned this tool from another classmate in lab while showing them my project, used it to give a better understanding of the graph and making it clearer.
+:::
